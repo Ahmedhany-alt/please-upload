@@ -15,6 +15,10 @@ run/main_scene="uid://cysoyobus45ho"
 config/features=PackedStringArray("4.7", "GL Compatibility")
 config/icon="res://icon.svg"
 
+[audio]
+
+general/text_to_speech=true
+
 [autoload]
 
 Audio="*uid://b1so5sbaiuax6"
@@ -25,6 +29,7 @@ Messages="*uid://bgq1qpqpjbpxe"
 VisualEffects="*uid://dbgxgyprcf6f0"
 PlayerHud="*uid://j1a5aori5eul"
 Progressmanager="*uid://ro64xi6oxv2y"
+EchoVoice="*uid://bulehvb6sbwdp"
 
 [display]
 

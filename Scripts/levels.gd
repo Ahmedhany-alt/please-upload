@@ -1,6 +1,12 @@
+
 extends Control
 
 signal level_open_requested(level_number: int)
+
+
+# ============================================================
+# TERMINAL COLORS
+# ============================================================
 
 @export_group("Terminal Colors")
 
@@ -16,19 +22,39 @@ signal level_open_requested(level_number: int)
 @export var error_color: Color = Color("#FF3D67")
 @export var success_color: Color = Color("#00E89B")
 
+
+# ============================================================
+# TERMINAL SETTINGS
+# ============================================================
+
 @export_group("Terminal Settings")
 
 @export var typing_speed: float = 0.025
 @export var output_font_size: int = 16
 
+
+# ============================================================
+# FONTS
+# ============================================================
+
 @export_group("Fonts")
 
 @export var terminal_font: Font
+
+
+# ============================================================
+# TERMINAL ANIMATION
+# ============================================================
 
 @export_group("Terminal Animation")
 
 @export var terminal_open_duration: float = 0.45
 @export var terminal_close_duration: float = 0.40
+
+
+# ============================================================
+# NODE REFERENCES
+# ============================================================
 
 @onready var terminal: Panel = $Terminal
 
@@ -46,13 +72,18 @@ var animation_player: AnimationPlayer
 var open_terminal_button: Button
 var power_off_button: Button
 
+
+# ============================================================
+# TERMINAL STATE
+# ============================================================
+
 var terminal_started: bool = false
 var terminal_opening: bool = false
 var terminal_powering_off: bool = false
 
 var terminal_session_id: int = 0
 
-var level_status := {
+var level_status: Dictionary = {
 	1: "AVAILABLE",
 	2: "LOCKED",
 	3: "LOCKED"
@@ -61,19 +92,26 @@ var level_status := {
 var command_history: Array[String] = []
 
 
+# ============================================================
+# READY
+# ============================================================
+
 func _ready() -> void:
 
 	_find_nodes()
 
 	if not _validate_nodes():
 		return
-	_update_level_access()
+
 	_setup_terminal()
 	_setup_header()
 	_setup_chat_history()
 	_setup_command_line()
 	_setup_hint_animation()
 	_setup_power_off_button()
+
+	# Read the actual saved session progression.
+	_update_level_access()
 
 	terminal.hide()
 
@@ -90,6 +128,10 @@ func _ready() -> void:
 	power_off_button.hide()
 	power_off_button.disabled = true
 
+
+# ============================================================
+# FIND NODES
+# ============================================================
 
 func _find_nodes() -> void:
 
@@ -148,6 +190,10 @@ func _find_nodes() -> void:
 	) as Button
 
 
+# ============================================================
+# VALIDATE NODES
+# ============================================================
+
 func _validate_nodes() -> bool:
 
 	var valid := true
@@ -179,6 +225,38 @@ func _validate_nodes() -> bool:
 	return valid
 
 
+# ============================================================
+# UPDATE LEVEL ACCESS
+# ============================================================
+
+func _update_level_access() -> void:
+
+	for level_number in level_status.keys():
+
+		var unlocked: bool = Progressmanager.is_level_unlocked(
+			int(level_number)
+		)
+
+		if unlocked:
+			level_status[level_number] = "AVAILABLE"
+		else:
+			level_status[level_number] = "LOCKED"
+
+	print("ECHO: LEVEL ACCESS UPDATED")
+
+	for level_number in level_status.keys():
+		print(
+			"LEVEL ",
+			level_number,
+			": ",
+			level_status[level_number]
+		)
+
+
+# ============================================================
+# TERMINAL STYLE
+# ============================================================
+
 func _setup_terminal() -> void:
 
 	var panel_style := StyleBoxFlat.new()
@@ -202,6 +280,10 @@ func _setup_terminal() -> void:
 		panel_style
 	)
 
+
+# ============================================================
+# TERMINAL HEADER
+# ============================================================
 
 func _setup_header() -> void:
 
@@ -241,6 +323,10 @@ func _setup_header() -> void:
 			)
 
 
+# ============================================================
+# CHAT HISTORY
+# ============================================================
+
 func _setup_chat_history() -> void:
 
 	chat_history.bbcode_enabled = true
@@ -270,6 +356,10 @@ func _setup_chat_history() -> void:
 	)
 
 
+# ============================================================
+# COMMAND LINE
+# ============================================================
+
 func _setup_command_line() -> void:
 
 	command_line.focus_mode = Control.FOCUS_ALL
@@ -277,6 +367,10 @@ func _setup_command_line() -> void:
 	if not command_line.text_submitted.is_connected(_on_command_submitted):
 		command_line.text_submitted.connect(_on_command_submitted)
 
+
+# ============================================================
+# POWER BUTTON
+# ============================================================
 
 func _setup_power_off_button() -> void:
 
@@ -286,6 +380,10 @@ func _setup_power_off_button() -> void:
 	if not power_off_button.pressed.is_connected(_on_power_off_button_pressed):
 		power_off_button.pressed.connect(_on_power_off_button_pressed)
 
+
+# ============================================================
+# HINT ANIMATION
+# ============================================================
 
 func _setup_hint_animation() -> void:
 
@@ -300,10 +398,17 @@ func _setup_hint_animation() -> void:
 	animation_player.active = true
 
 
+# ============================================================
+# OPEN TERMINAL
+# ============================================================
+
 func _on_open_terminal_pressed() -> void:
 
 	if terminal_started or terminal_opening or terminal_powering_off:
 		return
+
+	# Refresh progression before using the terminal.
+	_update_level_access()
 
 	terminal_started = true
 	terminal_opening = true
@@ -363,10 +468,18 @@ func _on_open_terminal_pressed() -> void:
 		command_line.grab_focus()
 
 
+# ============================================================
+# POWER OFF TERMINAL
+# ============================================================
+
 func _on_power_off_button_pressed() -> void:
+
 	$"SFX/Power off player".play()
+
 	if not terminal_started:
 		return
+
+	EchoVoice.stop_speaking()
 
 	if terminal_opening or terminal_powering_off:
 		return
@@ -440,6 +553,10 @@ func _on_power_off_button_pressed() -> void:
 	terminal_powering_off = false
 
 
+# ============================================================
+# STARTUP SEQUENCE
+# ============================================================
+
 func _run_startup_sequence() -> void:
 
 	var startup_messages: Array[String] = [
@@ -451,23 +568,40 @@ func _run_startup_sequence() -> void:
 		"[color=#00E89B][OK][/color] ECHO core initialized.",
 		"",
 		"[color=#FF2EAB]SECURE CONNECTION ESTABLISHED[/color]",
-		"[color=#00E89B][/color] Type a command."
+		"[color=#00E89B]Type a command.[/color]"
 	]
+
+	var voice_messages := PackedStringArray()
 
 	for message in startup_messages:
 
+		var clean_message := EchoVoice.remove_bbcode(message).strip_edges()
+
+		if not clean_message.is_empty():
+			voice_messages.append(clean_message)
+
+	# Speak the startup sequence as one utterance.
+	EchoVoice.speak_batch(voice_messages)
+
+	# Display each line using the typewriter effect.
+	for message in startup_messages:
+
 		if not terminal_started:
+			EchoVoice.stop_speaking()
 			return
 
-		await _type_message(message)
+		await _type_message(message, false)
 
 		if not terminal_started:
+			EchoVoice.stop_speaking()
 			return
 
-		await get_tree().create_timer(0.15).timeout
 
+# ============================================================
+# TYPEWRITER EFFECT
+# ============================================================
 
-func _type_message(message: String) -> void:
+func _type_message(message: String, play_voice: bool = true) -> void:
 
 	if terminal_powering_off or not terminal_started:
 		return
@@ -481,6 +615,9 @@ func _type_message(message: String) -> void:
 	var new_count := chat_history.get_total_character_count()
 
 	chat_history.visible_characters = previous_count
+
+	if play_voice:
+		EchoVoice.speak(message)
 
 	for i in range(previous_count, new_count):
 
@@ -499,6 +636,40 @@ func _type_message(message: String) -> void:
 	chat_history.scroll_to_line(chat_history.get_line_count())
 
 
+# ============================================================
+# BATCH RESPONSE
+# ============================================================
+
+func _type_response(messages: Array[String]) -> void:
+
+	if not terminal_started or terminal_powering_off:
+		return
+
+	var voice_messages := PackedStringArray()
+
+	for message in messages:
+
+		var clean_message := EchoVoice.remove_bbcode(message).strip_edges()
+
+		if not clean_message.is_empty():
+			voice_messages.append(clean_message)
+
+	# One speech request for the complete response.
+	EchoVoice.speak_batch(voice_messages)
+
+	# Preserve the individual terminal lines and typewriter animation.
+	for message in messages:
+
+		if not terminal_started or terminal_powering_off:
+			return
+
+		await _type_message(message, false)
+
+
+# ============================================================
+# COMMAND SUBMISSION
+# ============================================================
+
 func _on_command_submitted(command: String) -> void:
 
 	if not terminal_started or terminal_powering_off:
@@ -513,8 +684,10 @@ func _on_command_submitted(command: String) -> void:
 
 	command_history.append(clean_command)
 
+	# Display the prompt without starting another voice utterance.
 	await _type_message(
-		"[color=#8DF7FF]player@echo:~$ [/color]" + clean_command
+		"[color=#8DF7FF]player@echo:~$ [/color]" + clean_command,
+		false
 	)
 
 	if not terminal_started:
@@ -526,6 +699,9 @@ func _on_command_submitted(command: String) -> void:
 		command_line.grab_focus()
 
 
+# ============================================================
+# COMMAND PROCESSING
+# ============================================================
 
 func _process_command(command: String) -> void:
 
@@ -553,28 +729,32 @@ func _process_command(command: String) -> void:
 			await _open_level(3)
 
 		_:
-			await _type_message(
-				"[color=#FF3D67]ECHO ERROR: Unknown command.[/color]"
-			)
-
-			await _type_message(
+			var response_messages: Array[String] = [
+				"[color=#FF3D67]ECHO ERROR: Unknown command.[/color]",
 				"[color=#8B83AC]Check the command and try again.[/color]"
-			)
+			]
+
+			await _type_response(response_messages)
+
+
+# ============================================================
+# LIST LEVELS
+# ============================================================
 
 func _list_levels() -> void:
 
-	await _type_message(
-		"[color=#FF2EAB]AVAILABLE MISSIONS[/color]"
-	)
+	# IMPORTANT: Always read the progression manager again.
+	_update_level_access()
 
-	await _type_message("")
+	var response_messages: Array[String] = [
+		"[color=#FF2EAB]AVAILABLE MISSIONS[/color]",
+		""
+	]
 
-	for level_number in level_status:
-
-		if not terminal_started:
-			return
+	for level_number in level_status.keys():
 
 		var status: String = level_status[level_number]
+
 		var status_color: String
 
 		if status == "AVAILABLE":
@@ -582,137 +762,155 @@ func _list_levels() -> void:
 		else:
 			status_color = "#FF3D67"
 
-		await _type_message(
+		response_messages.append(
 			"LEVEL %02d  [color=%s]%s[/color]" % [
-				level_number,
+				int(level_number),
 				status_color,
 				status
 			]
 		)
 
-	await _type_message("")
-
-	await _type_message(
+	response_messages.append("")
+	response_messages.append(
 		"[color=#8B83AC]Use OPEN LEVEL 01 to access an available mission.[/color]"
 	)
 
+	await _type_response(response_messages)
+
+
+# ============================================================
+# SYSTEM STATUS
+# ============================================================
 
 func _system_status() -> void:
 
-	await _type_message(
-		"[color=#FF2EAB]SYSTEM DIAGNOSTICS[/color]"
-	)
-
-	await _type_message(
-		"[color=#00E89B][OK][/color] ECHO Core: ONLINE"
-	)
-
-	await _type_message(
-		"[color=#00E89B][OK][/color] Terminal: ACTIVE"
-	)
-
-	await _type_message(
-		"[color=#00E89B][OK][/color] Security: ENABLED"
-	)
-
-	await _type_message(
+	var response_messages: Array[String] = [
+		"[color=#FF2EAB]SYSTEM DIAGNOSTICS[/color]",
+		"[color=#00E89B][OK][/color] ECHO Core: ONLINE",
+		"[color=#00E89B][OK][/color] Terminal: ACTIVE",
+		"[color=#00E89B][OK][/color] Security: ENABLED",
 		"[color=#00E89B][OK][/color] Connection: SECURE"
-	)
+	]
 
+	await _type_response(response_messages)
+
+
+# ============================================================
+# PLAYER INFORMATION
+# ============================================================
 
 func _player_info() -> void:
 
-	await _type_message(
-		"[color=#FF2EAB]OPERATOR INFORMATION[/color]"
-	)
+	var response_messages: Array[String] = [
+		"[color=#FF2EAB]OPERATOR INFORMATION[/color]",
+		"Operator: PLAYER",
+		"Access level: STANDARD",
+		"Connection: ACTIVE",
+		"Mission access: RESTRICTED"
+	]
 
-	await _type_message("Operator: PLAYER")
-	await _type_message("Access level: STANDARD")
-	await _type_message("Connection: ACTIVE")
-	await _type_message("Mission access: RESTRICTED")
+	await _type_response(response_messages)
 
+
+# ============================================================
+# OPEN LEVEL
+# ============================================================
 
 func _open_level(level_number: int) -> void:
 
+	# Refresh progression immediately before checking access.
+	_update_level_access()
+
 	if not level_status.has(level_number):
 
-		await _type_message(
+		var error_messages: Array[String] = [
 			"[color=#FF3D67]ECHO ERROR: Level does not exist.[/color]"
-		)
+		]
 
+		await _type_response(error_messages)
 		return
 
 	var status: String = level_status[level_number]
 
 	if status == "AVAILABLE":
 
-		await _type_message(
-			"[color=#00E89B]ACCESS GRANTED[/color]"
-		)
-
-		await _type_message(
+		var success_messages: Array[String] = [
+			"[color=#00E89B]ACCESS GRANTED[/color]",
 			"[color=#8DF7FF]Opening LEVEL %02d...[/color]" % level_number
-		)
+		]
+
+		await _type_response(success_messages)
 
 	else:
 
-		await _type_message(
-			"[color=#FF3D67]ACCESS DENIED[/color]"
-		)
-
-		await _type_message(
-			"[color=#FF3D67]Level is locked. Only reviewing is allowed.[/color]"
-		)
-
-		await _type_message(
+		var locked_messages: Array[String] = [
+			"[color=#FF3D67]ACCESS DENIED[/color]",
+			"[color=#FF3D67]Level is locked. Only reviewing is allowed.[/color]",
 			"[color=#8DF7FF]Reviewing LEVEL %02d...[/color]" % level_number
-		)
+		]
+
+		await _type_response(locked_messages)
 
 	await get_tree().create_timer(0.5).timeout
 
-	if not terminal_started:
+	if not terminal_started or terminal_powering_off:
 		return
 
 	level_open_requested.emit(level_number)
 
 
+# ============================================================
+# HINT BUTTON
+# ============================================================
+
 func _on_hint_button_pressed() -> void:
 
 	if animation_player:
 		animation_player.play("hint panel animation")
+
 	$SFX/SFXClickPlayer.play()
+
+
+# ============================================================
+# HIDE BUTTON
+# ============================================================
 
 func _on_hide_button_pressed() -> void:
+
 	if animation_player:
 		animation_player.play("hide button animation")
+
 	$SFX/SFXClickPlayer.play()
 
+
+# ============================================================
+# BACK BUTTON
+# ============================================================
+
 func _on_back_button_pressed() -> void:
-	$SFX/SFXClickPlayer.play()
+
+	EchoVoice.stop_speaking()
+
+	var click_player := get_node_or_null(
+		"SFX/SFXClickPlayer"
+	) as AudioStreamPlayer
+
+	if click_player and click_player.stream != null:
+
+		click_player.play()
+
+		# Allow the click sound to finish before this scene is removed.
+		await click_player.finished
+
 	LoadingScreen.change_scene("res://Scenes/main_menu.tscn")
 
 
+# ============================================================
+# OPEN TERMINAL BUTTON ANIMATION
+# ============================================================
 
 func _on_open_terminal_button_pressed() -> void:
+
 	$"SFX/Terminal power on player".play()
+
 	$AnimationPlayer.play("power on button pressed")
-
-
-
-
-func _update_level_access() -> void:
-	for level_number in range(1, 4):
-		if Progressmanager.is_level_unlocked(level_number):
-			level_status[level_number] = "AVAILABLE"
-		else:
-			level_status[level_number] = "LOCKED"
-
-	print("ECHO: Level access updated.")
-
-	for level_number in range(1, 4):
-		print(
-			"ECHO: Level ",
-			level_number,
-			" status = ",
-			level_status[level_number]
-		)
